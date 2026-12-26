@@ -12,7 +12,7 @@ type FallbackValue struct {
 }
 
 // NewFallbackValue creates a new FallbackValue.
-func NewFallbackValue(from CookieValue, to CookieValue) (*FallbackValue, error) {
+func NewFallbackValue(from, to CookieValue) (*FallbackValue, error) {
 	if from == nil || to == nil {
 		return nil, errors.New("from and to are mandatory")
 	}

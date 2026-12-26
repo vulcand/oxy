@@ -198,7 +198,7 @@ func TestRoundRobinRequestRewriteListener(t *testing.T) {
 	fwd := forward.New(false)
 
 	lb, err := New(fwd,
-		RoundRobinRequestRewriteListener(func(_ *http.Request, _ *http.Request) {}))
+		RoundRobinRequestRewriteListener(func(_, _ *http.Request) {}))
 	require.NoError(t, err)
 
 	assert.NotNil(t, lb.requestRewriteListener)

@@ -28,7 +28,7 @@ func toPtr(i int) any {
 }
 
 func toInt(i any) int {
-	return *(i.(*int))
+	return *i.(*int)
 }
 
 func TestPeek(t *testing.T) {

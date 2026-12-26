@@ -10,7 +10,7 @@ import (
 // it splits values into good or bad category based on the threshold and the median value.
 // If all values are not far from the median, it will return all values in 'good' set.
 // Precision is the smallest value to consider, e.g. if set to millisecond, microseconds will be ignored.
-func SplitLatencies(values []time.Duration, precision time.Duration) (good map[time.Duration]bool, bad map[time.Duration]bool) {
+func SplitLatencies(values []time.Duration, precision time.Duration) (good, bad map[time.Duration]bool) {
 	// Find the max latency M and then map each latency L to the ratio L/M and then call SplitFloat64
 	v2r := map[float64]time.Duration{}
 	ratios := make([]float64, len(values))
@@ -39,7 +39,7 @@ func SplitLatencies(values []time.Duration, precision time.Duration) (good map[t
 // SplitRatios provides simple anomaly detection for ratio values, that are all in the range [0, 1]
 // it splits values into good or bad category based on the threshold and the median value.
 // If all values are not far from the median, it will return all values in 'good' set.
-func SplitRatios(values []float64) (good map[float64]bool, bad map[float64]bool) {
+func SplitRatios(values []float64) (good, bad map[float64]bool) {
 	return SplitFloat64(1.5, 0, values)
 }
 
@@ -48,7 +48,7 @@ func SplitRatios(values []float64) (good map[float64]bool, bad map[float64]bool)
 // There's a corner case where there are just 2 values, so by definition there's no value that exceeds the threshold.
 // This case is solved by introducing additional value that we know is good, e.g. 0. That helps to improve the detection results
 // on such data sets.
-func SplitFloat64(threshold, sentinel float64, values []float64) (good map[float64]bool, bad map[float64]bool) {
+func SplitFloat64(threshold, sentinel float64, values []float64) (good, bad map[float64]bool) {
 	good, bad = make(map[float64]bool), make(map[float64]bool)
 
 	var newValues []float64

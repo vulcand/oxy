@@ -31,7 +31,7 @@ func NewRateSet() *RateSet {
 
 // Add adds a rate to the set. If there is a rate with the same period in the
 // set then the new rate overrides the old one.
-func (rs *RateSet) Add(period time.Duration, average int64, burst int64) error {
+func (rs *RateSet) Add(period time.Duration, average, burst int64) error {
 	if period <= 0 {
 		return fmt.Errorf("invalid period: %v", period)
 	}

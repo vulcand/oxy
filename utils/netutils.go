@@ -162,7 +162,7 @@ func CopyURL(i *url.URL) *url.URL {
 
 // CopyHeaders copies http headers from source to destination, it
 // does not override, but adds multiple headers.
-func CopyHeaders(dst http.Header, src http.Header) {
+func CopyHeaders(dst, src http.Header) {
 	for k, vv := range src {
 		dst[k] = append(dst[k], vv...)
 	}
