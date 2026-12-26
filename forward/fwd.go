@@ -34,6 +34,7 @@ func modifyRequest(outReq *http.Request) {
 	outReq.URL.Path = u.Path
 	outReq.URL.RawPath = u.RawPath
 	outReq.URL.RawQuery = u.RawQuery
+	outReq.URL.Opaque = "" // Opaque takes precedence over Path when serializing the request target.
 	outReq.RequestURI = "" // Outgoing request should not have RequestURI
 
 	outReq.Proto = "HTTP/1.1"
