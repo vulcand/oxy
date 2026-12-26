@@ -43,7 +43,7 @@ func sendRequest(allowed, denied *int, rc *ratioController) float64 {
 	return float64(*allowed) / float64(*allowed+*denied)
 }
 
-func round(val float64, roundOn float64, places int) float64 {
+func round(val, roundOn float64, places int) float64 {
 	pow := math.Pow(10, float64(places))
 	digit := pow * val
 	_, div := math.Modf(digit)

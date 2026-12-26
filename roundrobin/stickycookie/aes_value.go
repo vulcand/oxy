@@ -5,7 +5,6 @@ import (
 	"crypto/cipher"
 	"crypto/rand"
 	"encoding/base64"
-	"encoding/binary"
 	"errors"
 	"fmt"
 	"io"
@@ -46,24 +45,11 @@ func (v *AESValue) Get(raw *url.URL) string {
 		base = fmt.Sprintf("%s|%d", base, clock.Now().UTC().Add(v.ttl).Unix())
 	}
 
-	// Nonce is the 64bit nanosecond-resolution time, plus 32bits of crypto/rand, for 96bits (12Bytes).
-	// Theoretically, if 2^32 calls were made in 1 nanosecond, there might be a repeat.
-	// Adds ~765ns, and 4B heap in 1 alloc
-	nonce := make([]byte, 12)
-	binary.PutVarint(nonce, clock.Now().UnixNano())
-
-	rpend := make([]byte, 4)
-	if _, err := io.ReadFull(rand.Reader, rpend); err != nil {
-		// This is a near-impossible error condition on Linux systems.
-		// An error here means rand.Reader (and thus getrandom(2), and thus /dev/urandom) returned
-		// less than 4 bytes of data. /dev/urandom is guaranteed to always return the number of
-		// bytes requested up to 512 bytes on modern kernels. Behavior on non-Linux systems
-		// varies, of course.
+	nonce := make([]byte, v.block.NonceSize())
+	if _, err := io.ReadFull(rand.Reader, nonce); err != nil {
+		// This is a near-impossible error condition on modern systems:
+		// crypto/rand failing to return the requested bytes.
 		panic(err)
-	}
-
-	for i := range 4 {
-		nonce[i+8] = rpend[i]
 	}
 
 	obfuscated := v.block.Seal(nil, nonce, []byte(base), nil)

@@ -6,7 +6,9 @@ formatters:
     - gofumpt
   settings:
     gofumpt:
-      extra-rules: false
+      extra:
+        clothe-returns: true
+        group-params: true
 
 linters:
   default: all

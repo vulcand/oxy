@@ -38,7 +38,7 @@ func not(p hpredicate) hpredicate {
 }
 
 // eq returns predicate that tests for equality of the value of the mapper and the constant.
-func eq(m any, value any) (hpredicate, error) {
+func eq(m, value any) (hpredicate, error) {
 	switch mapper := m.(type) {
 	case toType[int]:
 		return genericEQ(mapper, value)
@@ -52,7 +52,7 @@ func eq(m any, value any) (hpredicate, error) {
 }
 
 // neq returns predicate that tests for inequality of the value of the mapper and the constant.
-func neq(m any, value any) (hpredicate, error) {
+func neq(m, value any) (hpredicate, error) {
 	p, err := eq(m, value)
 	if err != nil {
 		return nil, err
@@ -62,7 +62,7 @@ func neq(m any, value any) (hpredicate, error) {
 }
 
 // lt returns predicate that tests that value of the mapper function is less than the constant.
-func lt(m any, value any) (hpredicate, error) {
+func lt(m, value any) (hpredicate, error) {
 	switch mapper := m.(type) {
 	case toType[int]:
 		return genericLT(mapper, value)
@@ -76,7 +76,7 @@ func lt(m any, value any) (hpredicate, error) {
 }
 
 // le returns predicate that tests that value of the mapper function is less or equal than the constant.
-func le(m any, value any) (hpredicate, error) {
+func le(m, value any) (hpredicate, error) {
 	l, err := lt(m, value)
 	if err != nil {
 		return nil, err
@@ -93,7 +93,7 @@ func le(m any, value any) (hpredicate, error) {
 }
 
 // gt returns predicate that tests that value of the mapper function is greater than the constant.
-func gt(m any, value any) (hpredicate, error) {
+func gt(m, value any) (hpredicate, error) {
 	switch mapper := m.(type) {
 	case toType[int]:
 		return genericGT(mapper, value)
@@ -107,7 +107,7 @@ func gt(m any, value any) (hpredicate, error) {
 }
 
 // ge returns predicate that tests that value of the mapper function is less or equal than the constant.
-func ge(m any, value any) (hpredicate, error) {
+func ge(m, value any) (hpredicate, error) {
 	g, err := gt(m, value)
 	if err != nil {
 		return nil, err

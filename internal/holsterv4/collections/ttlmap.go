@@ -81,7 +81,7 @@ func (m *TTLMap) Get(key string) (any, bool) {
 	return value, true
 }
 
-func (m *TTLMap) Increment(key string, value int, ttlSeconds int) (int, error) {
+func (m *TTLMap) Increment(key string, value, ttlSeconds int) (int, error) {
 	expiryTime, err := m.toEpochSeconds(ttlSeconds)
 	if err != nil {
 		return 0, err

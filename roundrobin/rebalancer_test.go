@@ -357,7 +357,7 @@ func TestRebalancer_requestRewriteListener(t *testing.T) {
 	require.NoError(t, err)
 
 	rb, err := NewRebalancer(lb,
-		RebalancerRequestRewriteListener(func(_ *http.Request, _ *http.Request) {}))
+		RebalancerRequestRewriteListener(func(_, _ *http.Request) {}))
 	require.NoError(t, err)
 
 	assert.NotNil(t, rb.requestRewriteListener)
