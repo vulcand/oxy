@@ -1,0 +1,90 @@
+name: Bug report
+description: Report a problem in oxy
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Please do not open a PR until a maintainer has approved this issue in a comment.**
+
+        Thanks for taking the time to report a bug!
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Welcome
+      options:
+        - label: I have searched the existing issues and did not find a duplicate.
+          required: true
+        - label: I understand that a maintainer must approve this issue before I open a PR.
+          required: true
+  - type: dropdown
+    id: package
+    attributes:
+      label: Affected package
+      multiple: true
+      options:
+        - buffer
+        - cbreaker
+        - connlimit
+        - forward
+        - memmetrics
+        - ratelimit
+        - roundrobin
+        - stream
+        - trace
+        - utils
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: A clear and concise description of the bug.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Minimal reproducible example
+      description: A minimal Go program or test that reproduces the problem.
+      render: go
+  - type: input
+    id: oxy-version
+    attributes:
+      label: oxy version
+      placeholder: v1.4.7
+    validations:
+      required: true
+  - type: input
+    id: go-version
+    attributes:
+      label: Go version
+      description: Output of `go version`.
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: Linux amd64
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Relevant log output, if any.
+      render: shell

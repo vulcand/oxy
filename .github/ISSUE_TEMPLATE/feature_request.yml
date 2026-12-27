@@ -1,0 +1,58 @@
+name: Feature request
+description: Suggest an improvement or a new feature
+labels:
+  - enhancement
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Please do not open a PR until a maintainer has approved this issue in a comment.**
+
+        Thanks for your suggestion!
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Welcome
+      options:
+        - label: I have searched the existing issues and did not find a duplicate.
+          required: true
+        - label: I understand that a maintainer must approve this proposal before I open a PR.
+          required: true
+  - type: dropdown
+    id: package
+    attributes:
+      label: Affected package
+      multiple: true
+      options:
+        - buffer
+        - cbreaker
+        - connlimit
+        - forward
+        - memmetrics
+        - ratelimit
+        - roundrobin
+        - stream
+        - trace
+        - utils
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem / use case
+      description: What problem are you trying to solve?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+      description: Describe the API or behavior you would like.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
