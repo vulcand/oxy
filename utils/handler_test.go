@@ -2,8 +2,10 @@ package utils
 
 import (
 	"bytes"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 
@@ -29,4 +31,13 @@ func TestDefaultHandlerErrors(t *testing.T) {
 	DefaultHandler.ServeHTTP(w, nil, err)
 
 	assert.Equal(t, http.StatusBadGateway, w.Code)
+}
+
+func TestDefaultHandlerWrappedTimeout(t *testing.T) {
+	w := httptest.NewRecorder()
+
+	// net/http wraps os.ErrDeadlineExceeded when an HTTP/2 stream hits its read timeout.
+	DefaultHandler.ServeHTTP(w, nil, fmt.Errorf("%w", os.ErrDeadlineExceeded))
+
+	assert.Equal(t, http.StatusGatewayTimeout, w.Code)
 }
