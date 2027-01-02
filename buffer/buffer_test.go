@@ -3,7 +3,7 @@ package buffer
 import (
 	"bufio"
 	"bytes"
-	gocontext "context"
+	"context"
 	"crypto/tls"
 	"fmt"
 	"io"
@@ -815,7 +815,7 @@ func TestBuffer_cleanFiles_clientDisconnect(t *testing.T) {
 		st.ServeHTTP(w, req)
 	})
 
-	ctx, cancel := gocontext.WithCancel(t.Context())
+	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
 
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, proxy.URL, nil)
@@ -837,7 +837,7 @@ func TestBuffer_cleanFiles_clientDisconnect(t *testing.T) {
 	}, 5*time.Second, 10*time.Millisecond, "the response must spill to disk")
 
 	cancel()
-	require.ErrorIs(t, <-result, gocontext.Canceled)
+	require.ErrorIs(t, <-result, context.Canceled)
 
 	select {
 	case <-served:

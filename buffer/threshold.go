@@ -7,7 +7,7 @@ import (
 	"github.com/vulcand/predicate"
 )
 
-type hpredicate func(*context) bool
+type hpredicate func(*predicateContext) bool
 
 // IsValidExpression check if it's a valid expression.
 func IsValidExpression(expr string) bool {
@@ -54,14 +54,14 @@ func parseExpression(in string) (hpredicate, error) {
 
 // IsNetworkError returns a predicate that returns true if last attempt ended with network error.
 func isNetworkError() hpredicate {
-	return func(c *context) bool {
+	return func(c *predicateContext) bool {
 		return c.responseCode == http.StatusBadGateway || c.responseCode == http.StatusGatewayTimeout
 	}
 }
 
 // and returns predicate by joining the passed predicates with logical 'and'.
 func and(fns ...hpredicate) hpredicate {
-	return func(c *context) bool {
+	return func(c *predicateContext) bool {
 		for _, fn := range fns {
 			if !fn(c) {
 				return false
@@ -74,7 +74,7 @@ func and(fns ...hpredicate) hpredicate {
 
 // or returns predicate by joining the passed predicates with logical 'or'.
 func or(fns ...hpredicate) hpredicate {
-	return func(c *context) bool {
+	return func(c *predicateContext) bool {
 		for _, fn := range fns {
 			if fn(c) {
 				return true
@@ -87,7 +87,7 @@ func or(fns ...hpredicate) hpredicate {
 
 // not creates negation of the passed predicate.
 func not(p hpredicate) hpredicate {
-	return func(c *context) bool {
+	return func(c *predicateContext) bool {
 		return !p(c)
 	}
 }
@@ -136,7 +136,7 @@ func le(m, value any) (hpredicate, error) {
 		return nil, err
 	}
 
-	return func(c *context) bool {
+	return func(c *predicateContext) bool {
 		return l(c) || e(c)
 	}, nil
 }
@@ -163,7 +163,7 @@ func ge(m, value any) (hpredicate, error) {
 		return nil, err
 	}
 
-	return func(c *context) bool {
+	return func(c *predicateContext) bool {
 		return g(c) || e(c)
 	}, nil
 }
@@ -174,7 +174,7 @@ func stringEQ(m toString, val any) (hpredicate, error) {
 		return nil, fmt.Errorf("expected string, got %T", val)
 	}
 
-	return func(c *context) bool {
+	return func(c *predicateContext) bool {
 		return m(c) == value
 	}, nil
 }
@@ -185,7 +185,7 @@ func intEQ(m toInt, val any) (hpredicate, error) {
 		return nil, fmt.Errorf("expected int, got %T", val)
 	}
 
-	return func(c *context) bool {
+	return func(c *predicateContext) bool {
 		return m(c) == value
 	}, nil
 }
@@ -196,7 +196,7 @@ func intLT(m toInt, val any) (hpredicate, error) {
 		return nil, fmt.Errorf("expected int, got %T", val)
 	}
 
-	return func(c *context) bool {
+	return func(c *predicateContext) bool {
 		return m(c) < value
 	}, nil
 }
@@ -207,38 +207,38 @@ func intGT(m toInt, val any) (hpredicate, error) {
 		return nil, fmt.Errorf("expected int, got %T", val)
 	}
 
-	return func(c *context) bool {
+	return func(c *predicateContext) bool {
 		return m(c) > value
 	}, nil
 }
 
-type context struct {
+type predicateContext struct {
 	r            *http.Request
 	attempt      int
 	responseCode int
 }
 
-type toString func(c *context) string
+type toString func(c *predicateContext) string
 
-type toInt func(c *context) int
+type toInt func(c *predicateContext) int
 
 // RequestMethod returns mapper of the request to its method e.g. POST.
 func requestMethod() toString {
-	return func(c *context) string {
+	return func(c *predicateContext) string {
 		return c.r.Method
 	}
 }
 
 // Attempts returns mapper of the request to the number of proxy attempts.
 func attempts() toInt {
-	return func(c *context) int {
+	return func(c *predicateContext) int {
 		return c.attempt
 	}
 }
 
 // ResponseCode returns mapper of the request to the last response code, returns 0 if there was no response code.
 func responseCode() toInt {
-	return func(c *context) int {
+	return func(c *predicateContext) int {
 		return c.responseCode
 	}
 }

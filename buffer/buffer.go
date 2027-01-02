@@ -276,7 +276,7 @@ func (b *Buffer) serveAttempt(w http.ResponseWriter, req, outReq *http.Request, 
 
 	if b.retryPredicate == nil || attempt > DefaultMaxRetryAttempts ||
 		req.Context().Err() != nil ||
-		!b.retryPredicate(&context{r: req, attempt: attempt, responseCode: bw.code}) {
+		!b.retryPredicate(&predicateContext{r: req, attempt: attempt, responseCode: bw.code}) {
 		utils.CopyHeaders(w.Header(), bw.Header())
 
 		w.WriteHeader(bw.code)
