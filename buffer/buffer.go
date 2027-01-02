@@ -36,11 +36,13 @@ package buffer
 
 import (
 	"bufio"
+	"context"
 	"errors"
 	"io"
 	"net"
 	"net/http"
 	"reflect"
+	"syscall"
 
 	"github.com/vulcand/oxy/v2/internal/multibuf"
 	"github.com/vulcand/oxy/v2/utils"
@@ -154,13 +156,13 @@ func (b *Buffer) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		if err != nil || body == nil {
 			if req.Context().Err() != nil {
 				b.log.Error("vulcand/oxy/buffer: error when reading request body, err: %v", req.Context().Err())
-				b.errHandler.ServeHTTP(w, req, req.Context().Err())
+				b.errHandler.ServeHTTP(w, req, &requestBodyError{err: req.Context().Err()})
 
 				return
 			}
 
 			b.log.Error("vulcand/oxy/buffer: error when reading request body, err: %v", err)
-			b.errHandler.ServeHTTP(w, req, err)
+			b.errHandler.ServeHTTP(w, req, &requestBodyError{err: err})
 
 			return
 		}
@@ -431,6 +433,13 @@ func (b *bufferWriter) expectBody(r *http.Request) bool {
 type SizeErrHandler struct{}
 
 func (e *SizeErrHandler) ServeHTTP(w http.ResponseWriter, req *http.Request, err error) {
+	if bodyErr, ok := errors.AsType[*requestBodyError](err); ok && isClientError(bodyErr.err) {
+		w.WriteHeader(utils.StatusClientClosedRequest)
+		_, _ = w.Write([]byte(utils.StatusClientClosedRequestText))
+
+		return
+	}
+
 	if _, ok := errors.AsType[*multibuf.MaxSizeReachedError](err); ok {
 		w.WriteHeader(http.StatusRequestEntityTooLarge)
 		_, _ = w.Write([]byte(http.StatusText(http.StatusRequestEntityTooLarge)))
@@ -439,4 +448,25 @@ func (e *SizeErrHandler) ServeHTTP(w http.ResponseWriter, req *http.Request, err
 	}
 
 	utils.DefaultHandler.ServeHTTP(w, req, err)
+}
+
+// requestBodyError wraps an error that occurred while reading the client request body.
+type requestBodyError struct {
+	err error
+}
+
+func (e *requestBodyError) Error() string { return e.err.Error() }
+
+func (e *requestBodyError) Unwrap() error { return e.err }
+
+// isClientError checks if the error of a request body read is caused by the client (timeout, disconnection, cancellation).
+func isClientError(err error) bool {
+	if netErr, ok := errors.AsType[net.Error](err); ok && netErr.Timeout() {
+		return true
+	}
+
+	return errors.Is(err, context.Canceled) ||
+		errors.Is(err, io.ErrUnexpectedEOF) ||
+		errors.Is(err, syscall.ECONNRESET) ||
+		errors.Is(err, syscall.EPIPE)
 }
