@@ -16,6 +16,9 @@ import (
 // DefaultCapacity default capacity.
 const DefaultCapacity = 65536
 
+// ErrCapacityReached is returned when RejectWhenFull is enabled and no new source can be tracked.
+var ErrCapacityReached = errors.New("rate limiter capacity reached")
+
 // RateSet maintains a set of rates. It can contain only one rate per period at a time.
 type RateSet struct {
 	m map[time.Duration]*rate
@@ -75,7 +78,9 @@ type TokenLimiter struct {
 	bucketSets   *collections.TTLMap
 	errHandler   utils.ErrorHandler
 	capacity     int
-	next         http.Handler
+
+	rejectWhenFull bool
+	next           http.Handler
 
 	log utils.Logger
 }
@@ -150,7 +155,9 @@ func (tl *TokenLimiter) consumeRates(req *http.Request, source string, amount in
 
 		// We set ttl as 10 times rate period. E.g. if rate is 100 requests/second per client ip
 		// the counters for this ip will expire after 10 seconds of inactivity
-		err := tl.bucketSets.Set(source, bucketSet, int(bucketSet.maxPeriod/clock.Second)*10+1)
+		ttl := int(bucketSet.maxPeriod/clock.Second)*10 + 1
+
+		err := tl.storeBucketSet(source, bucketSet, ttl)
 		if err != nil {
 			return err
 		}
@@ -166,6 +173,19 @@ func (tl *TokenLimiter) consumeRates(req *http.Request, source string, amount in
 	}
 
 	return nil
+}
+
+func (tl *TokenLimiter) storeBucketSet(source string, bucketSet *TokenBucketSet, ttl int) error {
+	if !tl.rejectWhenFull {
+		return tl.bucketSets.Set(source, bucketSet, ttl)
+	}
+
+	err := tl.bucketSets.SetIfSpace(source, bucketSet, ttl)
+	if errors.Is(err, collections.ErrFull) {
+		return ErrCapacityReached
+	}
+
+	return err
 }
 
 // effectiveRates retrieves rates to be applied to the request.
@@ -208,6 +228,13 @@ func (e *RateErrHandler) ServeHTTP(w http.ResponseWriter, req *http.Request, err
 		w.Header().Set("Retry-After", fmt.Sprintf("%.0f", rerr.Delay.Seconds()))
 		w.Header().Set("X-Retry-In", rerr.Delay.String())
 
+		w.WriteHeader(http.StatusTooManyRequests)
+		_, _ = w.Write([]byte(err.Error()))
+
+		return
+	}
+
+	if errors.Is(err, ErrCapacityReached) {
 		w.WriteHeader(http.StatusTooManyRequests)
 		_, _ = w.Write([]byte(err.Error()))
 
