@@ -2,6 +2,7 @@ package utils
 
 import (
 	"fmt"
+	"net"
 	"net/http"
 	"strings"
 )
@@ -47,12 +48,17 @@ func NewExtractor(variable string) (SourceExtractor, error) {
 }
 
 func extractClientIP(req *http.Request) (string, int64, error) {
-	vals := strings.SplitN(req.RemoteAddr, ":", 2)
-	if vals[0] == "" {
+	host, _, err := net.SplitHostPort(req.RemoteAddr)
+	if err != nil {
+		// No port: RemoteAddr is a bare host (IPv4, or IPv6 with or without brackets).
+		host = strings.Trim(req.RemoteAddr, "[]")
+	}
+
+	if host == "" {
 		return "", 0, fmt.Errorf("failed to parse client IP: %v", req.RemoteAddr)
 	}
 
-	return vals[0], 1, nil
+	return host, 1, nil
 }
 
 func extractHost(req *http.Request) (string, int64, error) {
