@@ -3,7 +3,7 @@ package buffer
 import (
 	"bufio"
 	"bytes"
-	gocontext "context"
+	"context"
 	"crypto/tls"
 	"fmt"
 	"io"
@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"testing/iotest"
 	"time"
 
 	"github.com/stretchr/testify/assert"
@@ -815,7 +816,7 @@ func TestBuffer_cleanFiles_clientDisconnect(t *testing.T) {
 		st.ServeHTTP(w, req)
 	})
 
-	ctx, cancel := gocontext.WithCancel(t.Context())
+	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
 
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, proxy.URL, nil)
@@ -837,7 +838,7 @@ func TestBuffer_cleanFiles_clientDisconnect(t *testing.T) {
 	}, 5*time.Second, 10*time.Millisecond, "the response must spill to disk")
 
 	cancel()
-	require.ErrorIs(t, <-result, gocontext.Canceled)
+	require.ErrorIs(t, <-result, context.Canceled)
 
 	select {
 	case <-served:
@@ -890,4 +891,30 @@ type unwrapper struct {
 
 func (u unwrapper) Unwrap() http.ResponseWriter {
 	return u.ResponseWriter
+}
+
+func TestBuffer_requestBodyClientError(t *testing.T) {
+	testCases := []struct {
+		desc     string
+		err      error
+		expected int
+	}{
+		{desc: "deadline exceeded", err: fmt.Errorf("read: %w", os.ErrDeadlineExceeded), expected: utils.StatusClientClosedRequest},
+		{desc: "unexpected EOF", err: io.ErrUnexpectedEOF, expected: utils.StatusClientClosedRequest},
+		{desc: "other error", err: io.ErrClosedPipe, expected: http.StatusInternalServerError},
+	}
+
+	for _, test := range testCases {
+		t.Run(test.desc, func(t *testing.T) {
+			st, err := New(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+			require.NoError(t, err)
+
+			req := httptest.NewRequest(http.MethodPost, "/", iotest.ErrReader(test.err))
+			rw := httptest.NewRecorder()
+
+			st.ServeHTTP(rw, req)
+
+			assert.Equal(t, test.expected, rw.Code)
+		})
+	}
 }
