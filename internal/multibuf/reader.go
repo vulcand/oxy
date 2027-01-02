@@ -69,8 +69,6 @@ func New(input io.Reader, setters ...OptionSetter) (MultiReader, error) {
 			return nil, err
 		}
 
-		_ = os.Remove(file.Name())
-
 		readSrc := input
 		if o.maxBytes > 0 {
 			readSrc = &maxReader{R: input, Max: o.maxBytes - o.memBytes}
@@ -79,6 +77,7 @@ func New(input io.Reader, setters ...OptionSetter) (MultiReader, error) {
 		writtenBytes, err := io.Copy(file, readSrc)
 		if err != nil {
 			_ = file.Close()
+			_ = os.Remove(file.Name())
 
 			return nil, err
 		}
@@ -94,6 +93,8 @@ func New(input io.Reader, setters ...OptionSetter) (MultiReader, error) {
 	if file != nil {
 		cleanupFn = func() error {
 			_ = file.Close()
+			_ = os.Remove(file.Name())
+
 			return nil
 		}
 	}

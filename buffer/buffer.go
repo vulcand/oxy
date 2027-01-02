@@ -150,7 +150,7 @@ func (b *Buffer) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		// and the reader would be unbounded bufio in the http.Server
 		var err error
 
-		body, err = multibuf.New(req.Body, multibuf.MaxBytes(b.maxRequestBodyBytes), multibuf.MemBytes(b.memRequestBodyBytes))
+		body, err = multibuf.New(req.Body, multibuf.MaxBytes(b.maxRequestBodyBytes), multibuf.MemBytes(b.memRequestBodyBytes), multibuf.TempDir(b.tempDir))
 		if err != nil || body == nil {
 			if req.Context().Err() != nil {
 				b.log.Error("vulcand/oxy/buffer: error when reading request body, err: %v", req.Context().Err())

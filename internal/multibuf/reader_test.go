@@ -2,6 +2,8 @@ package multibuf
 
 import (
 	"bytes"
+	"os"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -200,4 +202,21 @@ func TestMultiReader_WriteTo(t *testing.T) {
 			assert.Equal(t, hash, hashOfReader(other))
 		})
 	}
+}
+
+func TestNew_closeRemovesTempFile(t *testing.T) {
+	dir := t.TempDir()
+
+	r, err := New(strings.NewReader("hello world"), MemBytes(2), TempDir(dir))
+	require.NoError(t, err)
+
+	entries, err := os.ReadDir(dir)
+	require.NoError(t, err)
+	assert.Len(t, entries, 1)
+
+	require.NoError(t, r.Close())
+
+	entries, err = os.ReadDir(dir)
+	require.NoError(t, err)
+	assert.Empty(t, entries)
 }
