@@ -45,10 +45,10 @@ func TestHitLimit(t *testing.T) {
 
 	testutils.FreezeTime(t)
 
-	l, err := New(handler, headerLimit, rates)
+	limiter, err := New(handler, headerLimit, rates)
 	require.NoError(t, err)
 
-	srv := httptest.NewServer(l)
+	srv := httptest.NewServer(limiter)
 	t.Cleanup(srv.Close)
 
 	re, _, err := testutils.Get(srv.URL, testutils.Header("Source", "a"))
@@ -80,10 +80,10 @@ func TestFailure(t *testing.T) {
 
 	testutils.FreezeTime(t)
 
-	l, err := New(handler, faultyExtract, rates)
+	limiter, err := New(handler, faultyExtract, rates)
 	require.NoError(t, err)
 
-	srv := httptest.NewServer(l)
+	srv := httptest.NewServer(limiter)
 	t.Cleanup(srv.Close)
 
 	re, _, err := testutils.Get(srv.URL, testutils.Header("Source", "a"))
@@ -103,10 +103,10 @@ func TestIsolation(t *testing.T) {
 
 	testutils.FreezeTime(t)
 
-	l, err := New(handler, headerLimit, rates)
+	limiter, err := New(handler, headerLimit, rates)
 	require.NoError(t, err)
 
-	srv := httptest.NewServer(l)
+	srv := httptest.NewServer(limiter)
 	t.Cleanup(srv.Close)
 
 	re, _, err := testutils.Get(srv.URL, testutils.Header("Source", "a"))
@@ -136,10 +136,10 @@ func TestExpiration(t *testing.T) {
 
 	testutils.FreezeTime(t)
 
-	l, err := New(handler, headerLimit, rates)
+	limiter, err := New(handler, headerLimit, rates)
 	require.NoError(t, err)
 
-	srv := httptest.NewServer(l)
+	srv := httptest.NewServer(limiter)
 	t.Cleanup(srv.Close)
 
 	re, _, err := testutils.Get(srv.URL, testutils.Header("Source", "a"))
@@ -188,10 +188,10 @@ func TestExtractRates(t *testing.T) {
 
 	testutils.FreezeTime(t)
 
-	tl, err := New(handler, headerLimit, rates, ExtractRates(RateExtractorFunc(extractRates)))
+	limiter, err := New(handler, headerLimit, rates, ExtractRates(RateExtractorFunc(extractRates)))
 	require.NoError(t, err)
 
-	srv := httptest.NewServer(tl)
+	srv := httptest.NewServer(limiter)
 	t.Cleanup(srv.Close)
 
 	// When/Then: The configured rate is applied, which 2 req/second
@@ -231,10 +231,10 @@ func TestBadRateExtractor(t *testing.T) {
 
 	testutils.FreezeTime(t)
 
-	l, err := New(handler, headerLimit, rates, ExtractRates(RateExtractorFunc(extractor)))
+	limiter, err := New(handler, headerLimit, rates, ExtractRates(RateExtractorFunc(extractor)))
 	require.NoError(t, err)
 
-	srv := httptest.NewServer(l)
+	srv := httptest.NewServer(limiter)
 	t.Cleanup(srv.Close)
 
 	// When/Then: The default rate is applied, which 1 req/second
@@ -270,10 +270,10 @@ func TestExtractorEmpty(t *testing.T) {
 
 	testutils.FreezeTime(t)
 
-	l, err := New(handler, headerLimit, rates, ExtractRates(RateExtractorFunc(extractor)))
+	limiter, err := New(handler, headerLimit, rates, ExtractRates(RateExtractorFunc(extractor)))
 	require.NoError(t, err)
 
-	srv := httptest.NewServer(l)
+	srv := httptest.NewServer(limiter)
 	t.Cleanup(srv.Close)
 
 	// When/Then: The default rate is applied, which 1 req/second
@@ -328,10 +328,10 @@ func TestOptions(t *testing.T) {
 
 	testutils.FreezeTime(t)
 
-	l, err := New(handler, headerLimit, rates, ErrorHandler(errHandler))
+	limiter, err := New(handler, headerLimit, rates, ErrorHandler(errHandler))
 	require.NoError(t, err)
 
-	srv := httptest.NewServer(l)
+	srv := httptest.NewServer(limiter)
 	t.Cleanup(srv.Close)
 
 	re, _, err := testutils.Get(srv.URL, testutils.Header("Source", "a"))
@@ -354,3 +354,40 @@ func faultyExtractor(_ *http.Request) (string, int64, error) {
 var headerLimit = utils.ExtractorFunc(headerLimiter)
 
 var faultyExtract = utils.ExtractorFunc(faultyExtractor)
+
+func TestRejectWhenFull(t *testing.T) {
+	handler := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte("hello"))
+	})
+
+	rates := NewRateSet()
+	require.NoError(t, rates.Add(clock.Second, 1, 1))
+
+	limiter, err := New(handler, utils.ExtractorFunc(func(r *http.Request) (string, int64, error) {
+		return r.Header.Get("X-Key"), 1, nil
+	}), rates, Capacity(2), RejectWhenFull())
+	require.NoError(t, err)
+
+	srv := httptest.NewServer(limiter)
+	t.Cleanup(srv.Close)
+
+	status := func(key string) int {
+		req, err := http.NewRequest(http.MethodGet, srv.URL, nil)
+		require.NoError(t, err)
+		req.Header.Set("X-Key", key)
+
+		resp, err := http.DefaultClient.Do(req)
+		require.NoError(t, err)
+
+		_ = resp.Body.Close()
+
+		return resp.StatusCode
+	}
+
+	assert.Equal(t, http.StatusOK, status("a"))
+	assert.Equal(t, http.StatusOK, status("b"))
+
+	// New sources are rejected and must not evict active buckets.
+	assert.Equal(t, http.StatusTooManyRequests, status("c"))
+	assert.Equal(t, http.StatusTooManyRequests, status("a"))
+}

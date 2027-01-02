@@ -40,6 +40,19 @@ func Capacity(capacity int) TokenLimiterOption {
 	}
 }
 
+// RejectWhenFull makes the limiter reject requests from new sources (HTTP 429)
+// when the capacity is reached and no bucket has expired,
+// instead of evicting an active bucket (which would reset its rate limit).
+// This protects existing limits from being flushed by a flood of distinct keys,
+// at the cost of denying new sources while the limiter is saturated.
+func RejectWhenFull() TokenLimiterOption {
+	return func(tl *TokenLimiter) error {
+		tl.rejectWhenFull = true
+
+		return nil
+	}
+}
+
 // Logger defines the logger the TokenLimiter will use.
 func Logger(l utils.Logger) TokenLimiterOption {
 	return func(tl *TokenLimiter) error {

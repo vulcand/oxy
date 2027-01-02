@@ -16,12 +16,16 @@ limitations under the License.
 package collections
 
 import (
+	"errors"
 	"fmt"
 	"sync"
 	"time"
 
 	"github.com/vulcand/oxy/v2/internal/holsterv4/clock"
 )
+
+// ErrFull is returned by SetIfSpace when the map is full of unexpired entries.
+var ErrFull = errors.New("ttlmap is full")
 
 type TTLMap struct {
 	// Optionally specifies a callback function to be
@@ -60,6 +64,26 @@ func (m *TTLMap) Set(key string, value any, ttlSeconds int) error {
 	}
 	m.mutex.Lock()
 	defer m.mutex.Unlock()
+	return m.set(key, value, expiryTime)
+}
+
+// SetIfSpace is like Set but never evicts unexpired entries:
+// it returns ErrFull when a new key cannot be stored without doing so.
+func (m *TTLMap) SetIfSpace(key string, value any, ttlSeconds int) error {
+	expiryTime, err := m.toEpochSeconds(ttlSeconds)
+	if err != nil {
+		return err
+	}
+
+	m.mutex.Lock()
+	defer m.mutex.Unlock()
+
+	if _, ok := m.elements[key]; !ok && len(m.elements) >= m.capacity {
+		if m.RemoveExpired(1) < 1 {
+			return ErrFull
+		}
+	}
+
 	return m.set(key, value, expiryTime)
 }
 

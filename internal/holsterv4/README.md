@@ -12,8 +12,12 @@ were made:
   mutex.
 
 The `collections` package only contains the priority_queue and ttlmap and
-corresponding test files. The only changes made to those files were to adjust
-the package names to use the vendored packages.
+corresponding test files. The changes made to those files were:
+
+* adjust the package names to use the vendored packages;
+* add `TTLMap.SetIfSpace` and `ErrFull`: a variant of `Set` that never evicts
+  unexpired entries when the map is at capacity (used by
+  `ratelimit.RejectWhenFull`).
 
 ## Why
 
