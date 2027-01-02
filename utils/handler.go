@@ -30,9 +30,8 @@ type StdHandler struct {
 func (e *StdHandler) ServeHTTP(w http.ResponseWriter, _ *http.Request, err error) {
 	statusCode := http.StatusInternalServerError
 
-	//nolint:errorlint // must be changed
-	if e, ok := err.(net.Error); ok {
-		if e.Timeout() {
+	if netErr, ok := errors.AsType[net.Error](err); ok {
+		if netErr.Timeout() {
 			statusCode = http.StatusGatewayTimeout
 		} else {
 			statusCode = http.StatusBadGateway
