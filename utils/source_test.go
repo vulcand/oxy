@@ -11,12 +11,62 @@ import (
 
 func TestNewExtractor(t *testing.T) {
 	testCases := []struct {
-		desc     string
-		variable string
-		setup    func(req *http.Request)
-		expected string
-		errNew   bool
-		errExtr  bool
+		desc        string
+		variable    string
+		expectedErr string
+	}{
+		{
+			desc:     "client.ip",
+			variable: "client.ip",
+		},
+		{
+			desc:     "request.host",
+			variable: "request.host",
+		},
+		{
+			desc:     "request.header",
+			variable: "request.header.X-Foo",
+		},
+		{
+			desc:        "request.header empty name",
+			variable:    "request.header.",
+			expectedErr: "wrong header: ",
+		},
+		{
+			desc:        "unsupported",
+			variable:    "foo",
+			expectedErr: "unsupported limiting variable: 'foo'",
+		},
+		{
+			desc:        "empty",
+			variable:    "",
+			expectedErr: "unsupported limiting variable: ''",
+		},
+	}
+
+	for _, test := range testCases {
+		t.Run(test.desc, func(t *testing.T) {
+			extractor, err := NewExtractor(test.variable)
+			if test.expectedErr != "" {
+				require.EqualError(t, err, test.expectedErr)
+				assert.Nil(t, extractor)
+
+				return
+			}
+
+			require.NoError(t, err)
+			assert.NotNil(t, extractor)
+		})
+	}
+}
+
+func TestExtractor_Extract(t *testing.T) {
+	testCases := []struct {
+		desc        string
+		variable    string
+		setup       func(req *http.Request)
+		expected    string
+		expectedErr string
 	}{
 		{
 			desc:     "client.ip",
@@ -49,10 +99,10 @@ func TestNewExtractor(t *testing.T) {
 			expected: "2001:db8::1",
 		},
 		{
-			desc:     "client.ip empty",
-			variable: "client.ip",
-			setup:    func(req *http.Request) { req.RemoteAddr = "" },
-			errExtr:  true,
+			desc:        "client.ip empty",
+			variable:    "client.ip",
+			setup:       func(req *http.Request) { req.RemoteAddr = "" },
+			expectedErr: "failed to parse client IP: ",
 		},
 		{
 			desc:     "request.host",
@@ -72,42 +122,19 @@ func TestNewExtractor(t *testing.T) {
 			setup:    func(_ *http.Request) {},
 			expected: "",
 		},
-		{
-			desc:     "request.header empty name",
-			variable: "request.header.",
-			errNew:   true,
-		},
-		{
-			desc:     "unsupported",
-			variable: "foo",
-			errNew:   true,
-		},
-		{
-			desc:     "empty",
-			variable: "",
-			errNew:   true,
-		},
 	}
 
 	for _, test := range testCases {
 		t.Run(test.desc, func(t *testing.T) {
 			extractor, err := NewExtractor(test.variable)
-			if test.errNew {
-				require.Error(t, err)
-				assert.Nil(t, extractor)
-
-				return
-			}
-
 			require.NoError(t, err)
-			require.NotNil(t, extractor)
 
 			req := httptest.NewRequest(http.MethodGet, "http://localhost/", nil)
 			test.setup(req)
 
 			token, amount, err := extractor.Extract(req)
-			if test.errExtr {
-				require.Error(t, err)
+			if test.expectedErr != "" {
+				require.EqualError(t, err, test.expectedErr)
 				return
 			}
 
